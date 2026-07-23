@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>운동 체크</title>
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#14304F">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="운동">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+<style>
+/* ============================================================
+   토큰
+   ============================================================ */
+:root{
+  --navy:#14304F;  --navy-d:#0D2136;  --ink:#12212F;
+  --paper:#E8ECF1; --card:#FFFFFF;    --line:#CFD8E0;
+  --muted:#64768A; --muted-l:#8A99A9;
+
+  --hard:#C1440E;  --hard-bg:#FCF0E9;
+  --mid:#136B55;   --mid-bg:#EBF5F1;
+  --long:#15538F;  --long-bg:#EBF2FA;
+  --easy:#77641E;  --easy-bg:#F6F4E9;
+  --rest:#7D8A97;  --rest-bg:#F1F3F5;
+
+  --done:#1B7A46;  --min:#B5811A;  --skip:#B03030;
+
+  --gothic:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",
+           "Malgun Gothic","맑은 고딕",Roboto,sans-serif;
+  --mono:ui-monospace,"SF Mono","Menlo","Roboto Mono","D2Coding",monospace;
+
+  --pad:16px;
+  --tab-h:64px;
+}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:var(--gothic); background:var(--paper); color:var(--ink);
+  font-size:17px; line-height:1.5; overscroll-behavior-y:none;
+  -webkit-font-smoothing:antialiased;
+}
+button{font-family:inherit;font-size:inherit;cursor:pointer;border:0;background:none;color:inherit}
+input{font-family:inherit;font-size:inherit}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* ============================================================
+   레이아웃 셸
+   ============================================================ */
+#top{
+  background:var(--navy); color:#fff;
+  padding:calc(env(safe-area-inset-top) + 12px) var(--pad) 0;
+  position:sticky; top:0; z-index:20;
+}
+#top .row1{display:flex;align-items:baseline;gap:10px}
+#top .today-date{font-size:20px;font-weight:800;letter-spacing:-.5px}
+#top .today-wd{font-size:15px;font-weight:700;opacity:.75}
+#top .wk{margin-left:auto;font-size:12.5px;font-weight:700;
+  background:rgba(255,255,255,.14);padding:4px 10px;border-radius:99px}
+
+/* 측점 스트립 — 한 주를 측량 노선처럼 표시합니다 */
+.strip{position:relative;display:flex;justify-content:space-between;
+  padding:14px 6px 14px;margin-top:6px}
+.strip .rail{position:absolute;left:16px;right:16px;top:23px;height:2px;
+  background:rgba(255,255,255,.22)}
+.stn{position:relative;display:flex;flex-direction:column;align-items:center;
+  gap:6px;width:32px;background:none}
+.stn .dot{width:18px;height:18px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.55);background:var(--navy);
+  display:flex;align-items:center;justify-content:center;transition:.15s}
+.stn .lbl{font-size:11px;font-weight:700;opacity:.7}
+.stn.full .dot{background:#4ADE80;border-color:#4ADE80}
+.stn.min  .dot{background:#FBBF24;border-color:#FBBF24}
+.stn.skip .dot{background:transparent;border-color:#F87171}
+.stn.skip .dot::after{content:'';width:9px;height:2px;background:#F87171;border-radius:2px}
+.stn.rest .dot{border-style:dashed;border-color:rgba(255,255,255,.35)}
+.stn.now  .dot{box-shadow:0 0 0 4px rgba(255,255,255,.28)}
+.stn.now  .lbl{opacity:1;text-decoration:underline;text-underline-offset:3px}
+
+main{padding:var(--pad);padding-bottom:calc(var(--tab-h) + env(safe-area-inset-bottom) + 24px)}
+.view{display:none} .view.on{display:block}
+
+/* ============================================================
+   카드
+   ============================================================ */
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+  padding:16px;margin-bottom:14px}
+.card h2{margin:0 0 12px;font-size:15px;font-weight:800;color:var(--navy);
+  letter-spacing:-.3px}
+
+/* 오늘의 운동 — 좌측 색띠가 강도를 나타냅니다 */
+.plan{position:relative;padding-left:22px;overflow:hidden}
+.plan::before{content:'';position:absolute;left:0;top:0;bottom:0;width:9px}
+.plan.hard::before{background:var(--hard)} .plan.mid::before{background:var(--mid)}
+.plan.long::before{background:var(--long)} .plan.easy::before{background:var(--easy)}
+.plan.rest::before{background:var(--rest)}
+.plan .lvl{display:flex;align-items:center;gap:8px;font-size:12.5px;
+  font-weight:800;letter-spacing:.5px;margin-bottom:6px}
+.plan.hard .lvl{color:var(--hard)} .plan.mid .lvl{color:var(--mid)}
+.plan.long .lvl{color:var(--long)} .plan.easy .lvl{color:var(--easy)}
+.plan.rest .lvl{color:var(--rest)}
+.plan .title{font-size:26px;font-weight:900;letter-spacing:-1px;line-height:1.2}
+.plan .detail{margin-top:8px;font-size:15.5px;color:#31465C}
+.plan .gauge{margin-top:4px;font-size:14.5px;color:var(--muted)}
+.plan .goal{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);
+  display:flex;gap:22px}
+.plan .goal div{font-size:13px;color:var(--muted)}
+.plan .goal b{display:block;font-size:21px;color:var(--ink);font-weight:800;
+  font-family:var(--mono);letter-spacing:-1px}
+.plan .btns{display:flex;gap:8px;margin-top:14px}
+
+.btn{flex:1;min-height:50px;border-radius:11px;font-weight:800;font-size:16px;
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  border:1.5px solid var(--navy);color:var(--navy);background:#fff}
+.btn:active{transform:scale(.985)}
+.btn.solid{background:var(--navy);color:#fff}
+.btn.ghost{border-color:var(--line);color:var(--muted)}
+
+/* ============================================================
+   체크 토글
+   ============================================================ */
+.check{display:flex;align-items:center;gap:14px;width:100%;
+  padding:15px 14px;border:1.5px solid var(--line);border-radius:12px;
+  background:#fff;margin-bottom:10px;text-align:left}
+.check .box{flex:0 0 30px;height:30px;border:2.5px solid #A9B6C4;border-radius:8px;
+  display:flex;align-items:center;justify-content:center;transition:.12s}
+.check .box svg{width:18px;height:18px;stroke:#fff;stroke-width:3.4;fill:none;
+  stroke-linecap:round;stroke-linejoin:round;opacity:0}
+.check .t{font-weight:700;font-size:16.5px}
+.check .s{font-size:13px;color:var(--muted);margin-top:1px}
+.check.on{border-color:var(--done);background:#F1F9F4}
+.check.on .box{background:var(--done);border-color:var(--done)}
+.check.on .box svg{opacity:1}
+.check.on-min{border-color:var(--min);background:#FDF7EA}
+.check.on-min .box{background:var(--min);border-color:var(--min)}
+.check.on-min .box svg{opacity:1}
+
+.minbtn{width:100%;min-height:48px;border:1.5px dashed #C0AA78;border-radius:12px;
+  color:#8A6A15;background:#FEFBF3;font-weight:700;font-size:15px}
+.minbtn.on{background:var(--min);border-style:solid;border-color:var(--min);color:#fff}
+
+/* ============================================================
+   알람
+   ============================================================ */
+.alarm{display:flex;align-items:center;gap:12px}
+.alarm .clock{font-family:var(--mono);font-size:34px;font-weight:700;
+  letter-spacing:-1.5px;color:var(--navy)}
+.alarm .left{font-size:13px;color:var(--muted);margin-top:2px}
+.alarm .edit{margin-left:auto;padding:11px 16px;border:1.5px solid var(--line);
+  border-radius:10px;font-weight:700;font-size:14.5px;color:var(--navy)}
+input[type=time]{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;
+  font-family:var(--mono);font-size:22px;background:#fff;color:var(--ink)}
+
+/* ============================================================
+   달력
+   ============================================================ */
+.calhead{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.calhead .m{font-size:19px;font-weight:800;font-family:var(--mono);letter-spacing:-1px}
+.calhead button{width:42px;height:42px;border:1px solid var(--line);border-radius:10px;
+  background:#fff;font-size:18px;color:var(--navy);display:flex;
+  align-items:center;justify-content:center}
+.calhead .sp{margin-left:auto}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.grid .wd{text-align:center;font-size:12px;font-weight:800;color:var(--muted);
+  padding-bottom:4px}
+.cell{aspect-ratio:1;border:1px solid var(--line);border-radius:9px;background:#fff;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  padding:0}
+.cell.void{border:0;background:transparent}
+.cell .d{font-family:var(--mono);font-size:14px;font-weight:700}
+.cell .m{width:13px;height:13px;border-radius:50%;border:2px solid #C3CCD6}
+.cell.full{background:#EAF7F0;border-color:#9AD3B4} .cell.full .m{background:var(--done);border-color:var(--done)}
+.cell.min{background:#FDF6E9;border-color:#E0C68A}  .cell.min .m{background:var(--min);border-color:var(--min)}
+.cell.skip .m{border-color:var(--skip)}
+.cell.rest{background:#F4F6F7} .cell.rest .m{border-style:dashed;opacity:.5}
+.cell.today{outline:2.5px solid var(--navy);outline-offset:1px}
+.cell.future{opacity:.42}
+.cell.sun .d{color:#C62828} .cell.sat .d{color:#1565C0}
+.tally{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.tally div{flex:1;min-width:88px;border:1px solid var(--line);border-radius:11px;
+  background:#fff;padding:11px 12px}
+.tally span{display:block;font-size:12px;color:var(--muted)}
+.tally b{font-family:var(--mono);font-size:23px;font-weight:800;letter-spacing:-1px}
+
+/* ============================================================
+   기록
+   ============================================================ */
+.rec-row{display:flex;align-items:center;gap:10px;padding:11px 0;
+  border-bottom:1px solid var(--line)}
+.rec-row:last-child{border-bottom:0}
+.rec-row .dt{font-family:var(--mono);font-size:14.5px;font-weight:700;width:74px;flex:0 0 74px}
+.rec-row input{width:100%;border:1.5px solid var(--line);border-radius:9px;
+  padding:9px 10px;font-family:var(--mono);font-size:16px;text-align:right}
+.rec-row .u{font-size:13px;color:var(--muted);width:26px;flex:0 0 26px}
+.chart{width:100%;height:150px;margin-top:6px}
+.chart text{font-family:var(--mono);font-size:10px;fill:var(--muted-l)}
+
+/* ============================================================
+   시트 · 타이머 오버레이
+   ============================================================ */
+.ov{position:fixed;inset:0;z-index:60;display:none}
+.ov.on{display:block}
+.ov .bg{position:absolute;inset:0;background:rgba(10,20,32,.55)}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:88vh;overflow-y:auto;
+  background:var(--paper);border-radius:20px 20px 0 0;
+  padding:8px var(--pad) calc(env(safe-area-inset-bottom) + 20px);
+  animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(24px);opacity:.4}to{transform:none;opacity:1}}
+.grab{width:44px;height:5px;border-radius:99px;background:#C2CCD6;margin:8px auto 14px}
+.sheet h3{margin:0 0 4px;font-size:20px;font-weight:900;letter-spacing:-.6px}
+.sheet .sub{color:var(--muted);font-size:14px;margin-bottom:16px}
+
+.move{background:#fff;border:1px solid var(--line);border-radius:13px;
+  padding:14px;margin-bottom:10px}
+.move .h{display:flex;align-items:baseline;gap:8px}
+.move .n{font-size:17.5px;font-weight:800}
+.move .r{margin-left:auto;font-family:var(--mono);font-size:15px;font-weight:800;
+  color:var(--navy);white-space:nowrap}
+.move .how{font-size:15px;color:#33465C;margin-top:6px}
+.move .c{font-size:13.5px;color:var(--hard);margin-top:5px}
+.move .tm{margin-top:10px;padding:10px;border:1.5px solid var(--line);border-radius:9px;
+  width:100%;font-weight:700;font-size:14.5px;color:var(--navy);background:#F7F9FB}
+
+.gear{background:var(--long-bg);border:1px solid #B9CFE6;border-radius:13px;padding:14px}
+.gear table{width:100%;border-collapse:collapse;margin:8px 0 12px}
+.gear td{font-size:13.5px;padding:6px 4px;border-bottom:1px solid #CFDDEB}
+.gear td:last-child{text-align:right;font-family:var(--mono);font-weight:700;white-space:nowrap}
+.gear .key{background:#fff;border-radius:9px;padding:11px;font-size:14.5px;
+  font-weight:700;white-space:pre-line;line-height:1.65}
+.gear ul{margin:10px 0 0;padding-left:18px}
+.gear li{font-size:13.5px;color:#33465C;margin-bottom:5px}
+
+/* 타이머 */
+#timer .sheet{background:var(--navy-d);color:#fff;text-align:center;
+  padding-bottom:calc(env(safe-area-inset-bottom) + 28px)}
+#timer .phase{font-size:15px;font-weight:800;letter-spacing:3px;opacity:.75;
+  margin-bottom:2px}
+#timer .big{font-family:var(--mono);font-size:76px;font-weight:700;
+  letter-spacing:-4px;line-height:1.1}
+#timer .sets{font-family:var(--mono);font-size:16px;opacity:.75;margin-bottom:6px}
+#timer .ring{width:180px;height:180px;margin:6px auto 10px}
+#timer .ring circle{fill:none;stroke-width:9;stroke-linecap:round}
+#timer .ring .bgc{stroke:rgba(255,255,255,.16)}
+#timer .ring .fg{stroke:#4ADE80;transition:stroke-dashoffset .95s linear}
+#timer.push-on .ring .fg{stroke:#FB923C}
+#timer.push-on .phase{opacity:1;color:#FB923C}
+#timer .ctl{display:flex;gap:10px;margin-top:16px}
+#timer .ctl button{flex:1;min-height:54px;border-radius:12px;font-weight:800;font-size:17px;
+  background:rgba(255,255,255,.13);color:#fff}
+#timer .ctl .stop{background:#fff;color:var(--navy-d)}
+#timer .hint{font-size:13px;opacity:.6;margin-top:12px}
+
+/* ============================================================
+   탭바
+   ============================================================ */
+#tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;
+  background:rgba(255,255,255,.97);border-top:1px solid var(--line);
+  padding-bottom:env(safe-area-inset-bottom);backdrop-filter:saturate(180%) blur(8px)}
+#tabs button{flex:1;height:var(--tab-h);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:3px;color:var(--muted-l);font-size:11.5px;
+  font-weight:700}
+#tabs button svg{width:23px;height:23px;stroke:currentColor;stroke-width:1.9;fill:none;
+  stroke-linecap:round;stroke-linejoin:round}
+#tabs button.on{color:var(--navy)}
+#tabs button.on svg{stroke-width:2.4}
+
+/* ============================================================
+   기타
+   ============================================================ */
+.rules li{margin-bottom:9px;font-size:15px}
+.rules li b{color:var(--hard)}
+.note{font-size:13.5px;color:var(--muted);line-height:1.6}
+.warn{background:#FDF0EC;border:1px solid #EBBFAF;border-radius:11px;padding:12px;
+  font-size:13.5px;color:#8E3A12;line-height:1.6}
+.act{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:11px;
+  background:#fff;font-weight:700;font-size:15.5px;margin-bottom:9px;color:var(--navy)}
+.act.danger{color:var(--skip);border-color:#E5BDBD}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tab-h) + 26px);
+  background:var(--ink);color:#fff;padding:12px 20px;border-radius:99px;font-size:14.5px;
+  font-weight:700;z-index:90;opacity:0;pointer-events:none;transition:.2s}
+.toast.on{opacity:.96}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header id="top">
+  <div class="row1">
+    <span class="today-date num" id="hDate">—</span>
+    <span class="today-wd" id="hWd"></span>
+    <span class="wk" id="hWeek"></span>
+  </div>
+  <div class="strip" id="strip"><div class="rail"></div></div>
+</header>
+
+<main>
+  <!-- ══════════ 오늘 ══════════ -->
+  <section class="view on" id="v-today">
+    <div class="card plan" id="plan"></div>
+
+    <div class="card">
+      <h2>오늘 체크</h2>
+      <button class="check" id="cLunch">
+        <span class="box"><svg viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7"/></svg></span>
+        <span><span class="t">점심 30분 걷기</span><span class="s">식후 바로 일어나서 빠르게</span></span>
+      </button>
+      <button class="check" id="cEve">
+        <span class="box"><svg viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7"/></svg></span>
+        <span><span class="t">저녁 운동 완료</span><span class="s" id="cEveSub">—</span></span>
+      </button>
+      <button class="minbtn" id="cMin">피곤한 날 — 로잉 10분만 했어요</button>
+    </div>
+
+    <div class="card">
+      <h2>오늘 운동 시각</h2>
+      <div class="alarm">
+        <div>
+          <div class="clock" id="aTime">20:00</div>
+          <div class="left" id="aLeft"></div>
+        </div>
+        <button class="edit" id="aEdit">변경</button>
+      </div>
+      <div class="note" style="margin-top:12px" id="aNote"></div>
+    </div>
+  </section>
+
+  <!-- ══════════ 달력 ══════════ -->
+  <section class="view" id="v-cal">
+    <div class="calhead">
+      <button id="mPrev">‹</button>
+      <span class="m" id="mLabel"></span>
+      <button id="mNext" class="sp">›</button>
+    </div>
+    <div class="card" style="padding:12px">
+      <div class="grid" id="calGrid"></div>
+      <div class="tally" id="calTally"></div>
+    </div>
+    <div class="card">
+      <h2>표시 방법</h2>
+      <div class="note">
+        <b style="color:var(--done)">● 초록</b> 운동 완료 &nbsp;·&nbsp;
+        <b style="color:var(--min)">● 노랑</b> 최소선(10분) &nbsp;·&nbsp;
+        <b style="color:var(--skip)">○ 빨강</b> 건너뜀 &nbsp;·&nbsp;
+        <b>○ 점선</b> 휴식일<br>
+        날짜를 누르면 지난 기록을 고칠 수 있습니다.
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════ 기록 ══════════ -->
+  <section class="view" id="v-rec">
+    <div class="card">
+      <h2>체중 · 허리둘레 — 토요일 아침 공복에만</h2>
+      <div id="recList"></div>
+    </div>
+    <div class="card">
+      <h2>체중 변화</h2>
+      <svg class="chart" id="chart" viewBox="0 0 320 150" preserveAspectRatio="none"></svg>
+      <div class="note" id="chartNote" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <h2>허리둘레가 더 정확합니다</h2>
+      <div class="note">
+        근육이 붙으면 체중은 그대로여도 뱃살은 줄어듭니다.
+        체중이 안 빠져도 <b>허리둘레가 줄고 있으면 잘 되고 있는 것</b>입니다.
+        배꼽 높이에서, 숨을 내쉰 상태로 재세요.
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════ 설정 ══════════ -->
+  <section class="view" id="v-set">
+    <div class="card">
+      <h2>알림</h2>
+      <button class="act" id="sNotify">이 기기에서 알림 켜기</button>
+      <div class="note" id="sNotifyNote"></div>
+    </div>
+    <div class="card">
+      <h2>실패 방지 5규칙</h2>
+      <ol class="rules" id="sRules" style="margin:0;padding-left:20px"></ol>
+    </div>
+    <div class="card">
+      <h2>기록 백업</h2>
+      <button class="act" id="sExport">백업 파일 내보내기</button>
+      <button class="act" id="sImport">백업 파일 불러오기</button>
+      <input type="file" id="sFile" accept="application/json" style="display:none">
+      <div class="note">
+        기록은 이 휴대폰 안에만 저장됩니다. 브라우저 데이터를 지우면 사라집니다.
+        <b>한 달에 한 번</b> 내보내서 메일이나 카카오톡 “나에게 보내기”로 보관하세요.
+      </div>
+    </div>
+    <div class="card">
+      <h2>홈 화면에 추가</h2>
+      <div class="note">
+        <b>아이폰</b> — Safari에서 이 페이지를 열고 아래 공유 버튼 → “홈 화면에 추가”.
+        크롬에서는 되지 않습니다.<br><br>
+        <b>안드로이드</b> — Chrome 우측 상단 ⋮ → “앱 설치” 또는 “홈 화면에 추가”.
+      </div>
+    </div>
+    <div class="card">
+      <h2>운동 전 확인</h2>
+      <div class="warn">
+        가슴 통증 · 어지럼증 · 식은땀 · 한쪽 팔 저림 · 심한 숨참이 있으면
+        즉시 중단하고 병원에 가세요. 무릎이나 허리 통증이 다음 날까지 남으면
+        그 동작은 빼고 진행하세요.
+      </div>
+    </div>
+    <div class="card">
+      <h2>초기화</h2>
+      <button class="act danger" id="sReset">모든 기록 지우기</button>
+    </div>
+  </section>
+</main>
+
+<nav id="tabs">
+  <button data-v="today" class="on">
+    <svg viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7"/></svg>오늘</button>
+  <button data-v="cal">
+    <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>달력</button>
+  <button data-v="rec">
+    <svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l4-5 3 3 5-7"/></svg>기록</button>
+  <button data-v="set">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.5M12 18.5V21M21 12h-2.5M5.5 12H3M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8M18.4 18.4l-1.8-1.8M7.4 7.4L5.6 5.6"/></svg>설정</button>
+</nav>
+
+<!-- 동작 보기 -->
+<div class="ov" id="sheet">
+  <div class="bg" data-close></div>
+  <div class="sheet"><div class="grab"></div><div id="sheetBody"></div></div>
+</div>
+
+<!-- 날짜 수정 -->
+<div class="ov" id="edit">
+  <div class="bg" data-close></div>
+  <div class="sheet"><div class="grab"></div><div id="editBody"></div></div>
+</div>
+
+<!-- 타이머 -->
+<div class="ov" id="timer">
+  <div class="bg" data-close></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="phase" id="tPhase">운동</div>
+    <svg class="ring" viewBox="0 0 100 100">
+      <circle class="bgc" cx="50" cy="50" r="43"/>
+      <circle class="fg" id="tRing" cx="50" cy="50" r="43"
+              transform="rotate(-90 50 50)" stroke-dasharray="270.2" stroke-dashoffset="0"/>
+    </svg>
+    <div class="big num" id="tBig">00:00</div>
+    <div class="sets num" id="tSets"></div>
+    <div class="ctl">
+      <button id="tToggle">일시정지</button>
+      <button class="stop" id="tStop">종료</button>
+    </div>
+    <div class="hint">화면이 꺼져도 진동으로 알려드립니다.</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="data.js"></script>
+<script>
+/* ============================================================
+   저장소 — localStorage 를 쓰되, 막혀 있으면 메모리로 대체합니다
+   ============================================================ */
+const Store = (function(){
+  let mem = {}, ok = true;
+  try { localStorage.setItem('__t','1'); localStorage.removeItem('__t'); }
+  catch(e){ ok = false; }
+  return {
+    ok: ok,
+    get: function(k, d){
+      try { var v = ok ? localStorage.getItem(k) : mem[k];
+            return v ? JSON.parse(v) : d; } catch(e){ return d; }
+    },
+    set: function(k, v){
+      var s = JSON.stringify(v);
+      if (ok) { try { localStorage.setItem(k, s); } catch(e){ mem[k] = s; } }
+      else mem[k] = s;
+    }
+  };
+})();
+
+let LOG      = Store.get('workout-log', {});
+let BODY     = Store.get('body-log', {});
+let SETTINGS = Store.get('settings', { alarmTime: '20:00' });
+
+const saveLog  = () => Store.set('workout-log', LOG);
+const saveBody = () => Store.set('body-log', BODY);
+const saveSet  = () => Store.set('settings', SETTINGS);
+
+/* ============================================================
+   날짜 도우미
+   ============================================================ */
+const WD    = ['일','월','화','수','목','금','토'];
+const pad2  = n => String(n).padStart(2,'0');
+const dkey  = d => d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate());
+const parseD= s => { const p = s.split('-').map(Number); return new Date(p[0], p[1]-1, p[2]); };
+const addD  = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+/* 그 주의 월요일 */
+const monday= d => addD(d, -((d.getDay()+6) % 7));
+
+function weekGoal(k){
+  let g = WEEK_GOALS[0];
+  for (const w of WEEK_GOALS) if (w.from <= k) g = w;
+  return g;
+}
+function planMinutes(prog, goal){
+  return prog.minutes === 'week' ? goal.cardio : prog.minutes;
+}
+function intervalSets(mins, iv){
+  return Math.max(3, Math.round(mins * 60 / (iv.a.sec + iv.b.sec)));
+}
+
+/* ============================================================
+   상태
+   ============================================================ */
+let TODAY  = dkey(new Date());
+let calM   = new Date();          // 달력이 보고 있는 달
+const $  = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('on'), 1900);
+}
+function buzz(p){ if (navigator.vibrate) try{ navigator.vibrate(p); }catch(e){} }
+
+/* ============================================================
+   상단바 + 측점 스트립
+   ============================================================ */
+function renderTop(){
+  const d = parseD(TODAY);
+  $('#hDate').textContent = (d.getMonth()+1) + '월 ' + d.getDate() + '일';
+  $('#hWd').textContent   = WD[d.getDay()] + '요일';
+  $('#hWeek').textContent = weekGoal(TODAY).label;
+
+  const mon = monday(d);
+  const strip = $('#strip');
+  strip.querySelectorAll('.stn').forEach(e => e.remove());
+  for (let i = 0; i < 7; i++){
+    const day = addD(mon, i), k = dkey(day);
+    const rec = LOG[k] || {};
+    const isRest = day.getDay() === 0;
+    let cls = 'stn';
+    if (rec.evening === 'full')      cls += ' full';
+    else if (rec.evening === 'min')  cls += ' min';
+    else if (isRest)                 cls += ' rest';
+    else if (k < TODAY && k >= START_DATE) cls += ' skip';
+    if (k === TODAY) cls += ' now';
+    const el = document.createElement('div');
+    el.className = cls;
+    el.innerHTML = '<span class="dot"></span><span class="lbl">' + WD[day.getDay()] + '</span>';
+    strip.appendChild(el);
+  }
+}
+
+/* ============================================================
+   오늘 화면
+   ============================================================ */
+function renderToday(){
+  const d = parseD(TODAY), prog = PROGRAM[d.getDay()], goal = weekGoal(TODAY);
+  const mins = planMinutes(prog, goal);
+  const stars = '★★★☆☆☆'.slice(3 - prog.level, 6 - prog.level);
+
+  let goalHtml = '';
+  if (prog.tone !== 'rest'){
+    goalHtml = '<div class="goal">' +
+      '<div>유산소<b>' + mins + '분</b></div>' +
+      (prog.strength && goal.sets > 0
+        ? '<div>근력<b>' + goal.sets + '세트</b></div>' : '') +
+      '</div>';
+  }
+
+  let btns = '';
+  if (prog.tone !== 'rest'){
+    btns = '<div class="btns">' +
+      (prog.strength ? '<button class="btn" id="bMoves">동작 보기</button>' : '') +
+      '<button class="btn solid" id="bTimer">타이머</button></div>';
+  }
+
+  $('#plan').className = 'card plan ' + prog.tone;
+  $('#plan').innerHTML =
+    '<div class="lvl">' + stars + ' <span style="opacity:.55">' + prog.dayName + '</span></div>' +
+    '<div class="title">' + prog.cardio + '</div>' +
+    '<div class="detail">' + prog.detail + '</div>' +
+    (prog.gauge ? '<div class="gauge">' + prog.gauge + '</div>' : '') +
+    goalHtml + btns;
+
+  if ($('#bMoves')) $('#bMoves').onclick = () => openMoves(TODAY);
+  if ($('#bTimer')) $('#bTimer').onclick = () => startCardioTimer(TODAY);
+
+  /* 체크 상태 */
+  const rec = LOG[TODAY] || {};
+  $('#cLunch').className = 'check' + (rec.lunch ? ' on' : '');
+  $('#cEve').className   = 'check' + (rec.evening === 'full' ? ' on' :
+                                      rec.evening === 'min'  ? ' on-min' : '');
+  $('#cMin').className   = 'minbtn' + (rec.evening === 'min' ? ' on' : '');
+  $('#cEveSub').textContent =
+    prog.tone === 'rest' ? '오늘은 쉬는 날입니다' : prog.cardio + ' · ' + mins + '분';
+
+  renderAlarm();
+}
+
+$('#cLunch').onclick = () => {
+  const r = LOG[TODAY] || (LOG[TODAY] = {});
+  r.lunch = !r.lunch; saveLog(); buzz(30); renderAll();
+  if (r.lunch) toast('점심 걷기 완료');
+};
+$('#cEve').onclick = () => {
+  const r = LOG[TODAY] || (LOG[TODAY] = {});
+  r.evening = (r.evening === 'full') ? null : 'full';
+  saveLog(); buzz(r.evening ? [40,60,40] : 30); renderAll();
+  if (r.evening === 'full') toast('오늘도 해내셨습니다');
+};
+$('#cMin').onclick = () => {
+  const r = LOG[TODAY] || (LOG[TODAY] = {});
+  r.evening = (r.evening === 'min') ? null : 'min';
+  saveLog(); buzz(30); renderAll();
+  if (r.evening === 'min') toast('출석 인정. 0분과 10분은 다릅니다');
+};
+
+/* ============================================================
+   알람 (앱이 켜져 있을 때 알림 + 남은 시간 표시)
+   ============================================================ */
+let alarmTid = null;
+
+function renderAlarm(){
+  $('#aTime').textContent = SETTINGS.alarmTime;
+  const now = new Date();
+  const p = SETTINGS.alarmTime.split(':');
+  const at = new Date(now); at.setHours(+p[0], +p[1], 0, 0);
+  const diff = at - now;
+  const rec = LOG[TODAY] || {};
+
+  if (rec.evening)      $('#aLeft').textContent = '오늘 운동은 끝났습니다';
+  else if (diff > 0)    $('#aLeft').textContent =
+    Math.floor(diff/3600000) + '시간 ' + Math.floor(diff/60000) % 60 + '분 남음';
+  else                  $('#aLeft').textContent = '운동 시각이 지났습니다';
+
+  const canNotify = ('Notification' in window) && Notification.permission === 'granted';
+  $('#aNote').innerHTML = canNotify
+    ? '앱이 켜져 있으면 이 시각에 알려드립니다. <b>확실한 알람은 휴대폰 기본 알람 앱</b>에 “매일 ' +
+      SETTINGS.alarmTime + ' 운동”으로 반복 설정해 두세요.'
+    : '<b>휴대폰 기본 알람 앱</b>에 “매일 ' + SETTINGS.alarmTime +
+      ' 운동”으로 반복 알람을 맞춰두세요. 웹앱은 꺼져 있을 때 스스로 알람을 울리지 못합니다.';
+
+  scheduleAlarm();
+}
+
+function scheduleAlarm(){
+  clearTimeout(alarmTid);
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const now = new Date(), p = SETTINGS.alarmTime.split(':');
+  const at = new Date(now); at.setHours(+p[0], +p[1], 0, 0);
+  const ms = at - now;
+  if (ms <= 0 || ms > 86400000) return;
+  alarmTid = setTimeout(function(){
+    const d = parseD(dkey(new Date())), prog = PROGRAM[d.getDay()];
+    if ((LOG[dkey(new Date())] || {}).evening) return;
+    try {
+      new Notification('운동 시간입니다', { body: prog.cardio + ' · ' + prog.detail, icon: 'icon-192.png' });
+    } catch(e){}
+    buzz([200,100,200,100,200]);
+  }, ms);
+}
+
+$('#aEdit').onclick = () => {
+  const cur = SETTINGS.alarmTime;
+  $('#editBody').innerHTML =
+    '<h3>오늘 운동 시각</h3>' +
+    '<div class="sub">매일 아침 한 번 정해두면 실행률이 크게 올라갑니다.</div>' +
+    '<div style="display:flex;gap:10px;align-items:center;margin-bottom:16px">' +
+    '<input type="time" id="tmIn" value="' + cur + '" style="flex:1">' +
+    '</div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px" id="quick">' +
+    ['18:30','19:00','19:30','20:00','20:30','21:00'].map(t =>
+      '<button class="act" style="flex:0 0 auto;width:auto;padding:10px 15px;margin:0" data-t="' + t + '">' + t + '</button>'
+    ).join('') + '</div>' +
+    '<button class="btn solid" id="tmOk" style="width:100%">저장</button>';
+  $('#edit').classList.add('on');
+  $$('#quick button').forEach(b => b.onclick = () => { $('#tmIn').value = b.dataset.t; });
+  $('#tmOk').onclick = () => {
+    SETTINGS.alarmTime = $('#tmIn').value || '20:00';
+    saveSet(); $('#edit').classList.remove('on'); renderAlarm();
+    toast('운동 시각 ' + SETTINGS.alarmTime + ' 저장');
+  };
+};
+
+/* ============================================================
+   동작 보기 시트
+   ============================================================ */
+function openMoves(k){
+  const d = parseD(k), prog = PROGRAM[d.getDay()], goal = weekGoal(k);
+  const mv = MOVES[prog.strength];
+  let h = '<h3>' + prog.dayName + ' 동작</h3><div class="sub">' +
+          (mv ? mv.title + ' · ' + (goal.sets || 1) + '세트' : '유산소만') + '</div>';
+
+  if (mv){
+    h += '<div class="note" style="margin:-8px 0 14px">' + mv.note + '</div>';
+    mv.list.forEach(function(m, i){
+      if (m.since && k < m.since) return;   /* 아직 시작하지 않을 동작은 숨김 */
+      h += '<div class="move">' +
+           '<div class="h"><span class="n">' + m.name + '</span>' +
+           '<span class="r">' + m.reps + '</span></div>' +
+           '<div class="how">' + m.how + '</div>' +
+           (m.caution ? '<div class="c">⚠ ' + m.caution + '</div>' : '') +
+           (m.timer ? '<button class="tm" data-sec="' + m.timer + '" data-nm="' + m.name + '">' +
+                      '⏱ ' + m.timer + '초 타이머 시작</button>' : '') +
+           '</div>';
+    });
+  }
+
+  if (prog.gear && GEAR[prog.gear]){
+    const g = GEAR[prog.gear];
+    h += '<div class="gear"><div style="font-weight:900;font-size:16px">' + g.title + '</div>' +
+         '<table>' + g.rows.map(r =>
+           '<tr><td style="font-weight:700;white-space:nowrap">' + r[0] + '</td><td>' + r[1] +
+           '</td><td>' + r[2] + '</td></tr>').join('') + '</table>' +
+         '<div class="key">' + g.key + '</div>' +
+         '<ul>' + g.tips.map(t => '<li>' + t + '</li>').join('') + '</ul></div>';
+  }
+
+  $('#sheetBody').innerHTML = h;
+  $('#sheet').classList.add('on');
+  $$('#sheetBody .tm').forEach(b => b.onclick = () =>
+    startTimer({ mode:'simple', sec:+b.dataset.sec, label:b.dataset.nm }));
+}
+
+/* ============================================================
+   타이머
+   ============================================================ */
+let T = null;
+
+function startCardioTimer(k){
+  const d = parseD(k), prog = PROGRAM[d.getDay()], goal = weekGoal(k);
+  const mins = planMinutes(prog, goal);
+  if (prog.interval){
+    startTimer({ mode:'interval', iv:prog.interval,
+                 sets:intervalSets(mins, prog.interval), label:prog.cardio });
+  } else {
+    startTimer({ mode:'simple', sec:mins*60, label:prog.cardio });
+  }
+}
+
+function startTimer(cfg){
+  stopTimer(true);
+  const first = (cfg.mode === 'interval') ? cfg.iv.a.sec : cfg.sec;
+  T = { cfg:cfg, set:1, phase:'a', left:first, total:first, paused:false, lock:null };
+  $('#timer').classList.add('on');
+  $('#tToggle').textContent = '일시정지';
+  paintTimer();
+  T.tid = setInterval(tick, 1000);
+  if (navigator.wakeLock) navigator.wakeLock.request('screen')
+    .then(l => { if (T) T.lock = l; }).catch(()=>{});
+}
+
+function tick(){
+  if (!T || T.paused) return;
+  T.left--;
+  if (T.left <= 0){
+    if (T.cfg.mode === 'simple'){ buzz([300,120,300]); finishTimer('완료'); return; }
+    if (T.phase === 'a'){
+      /* 보통 구간이 끝났으니 빠르게 구간으로 — 진동 두 번 */
+      T.phase = 'b'; T.left = T.total = T.cfg.iv.b.sec; buzz([200,90,200]);
+    } else {
+      if (T.set >= T.cfg.sets){ buzz([320,120,320,120,320]); finishTimer('전체 완료'); return; }
+      T.set++; T.phase = 'a'; T.left = T.total = T.cfg.iv.a.sec; buzz([320,100]);
+    }
+  }
+  paintTimer();
+}
+
+function paintTimer(){
+  if (!T) return;
+  const m = Math.floor(T.left/60), s = T.left % 60;
+  $('#tBig').textContent  = pad2(m) + ':' + pad2(s);
+  $('#tPhase').textContent = T.cfg.mode === 'simple' ? T.cfg.label
+                           : T.cfg.iv[T.phase].label;
+  $('#tSets').textContent  = T.cfg.mode === 'interval'
+                           ? T.set + ' / ' + T.cfg.sets + ' 세트' : '';
+  /* 빠르게 구간은 링을 주황으로 바꿔 눈에 띄게 합니다 */
+  $('#timer').classList.toggle('push-on', T.cfg.mode === 'interval' && T.phase === 'b');
+  const C = 270.2, r = T.total ? (T.left / T.total) : 0;
+  $('#tRing').style.strokeDashoffset = (C * (1 - r)).toFixed(1);
+}
+
+function finishTimer(msg){
+  stopTimer(); toast(msg);
+}
+
+function stopTimer(silent){
+  if (!T) return;
+  clearInterval(T.tid);
+  if (T.lock) try{ T.lock.release(); }catch(e){}
+  T = null;
+  $('#timer').classList.remove('on');
+  if (!silent) renderAll();
+}
+
+$('#tToggle').onclick = () => {
+  if (!T) return;
+  T.paused = !T.paused;
+  $('#tToggle').textContent = T.paused ? '계속하기' : '일시정지';
+};
+$('#tStop').onclick = () => stopTimer();
+
+/* ============================================================
+   달력
+   ============================================================ */
+function renderCal(){
+  const y = calM.getFullYear(), mo = calM.getMonth();
+  $('#mLabel').textContent = y + '년 ' + (mo+1) + '월';
+
+  const first  = new Date(y, mo, 1);
+  const offset = (first.getDay() + 6) % 7;         /* 월요일 시작 */
+  const last   = new Date(y, mo+1, 0).getDate();
+
+  let h = ['월','화','수','목','금','토','일']
+          .map(w => '<div class="wd">' + w + '</div>').join('');
+  for (let i = 0; i < offset; i++) h += '<div class="cell void"></div>';
+
+  let nFull = 0, nMin = 0, nLunch = 0;
+  for (let day = 1; day <= last; day++){
+    const dt = new Date(y, mo, day), k = dkey(dt), rec = LOG[k] || {};
+    const wd = dt.getDay();
+    let cls = 'cell';
+    if (rec.evening === 'full'){ cls += ' full'; nFull++; }
+    else if (rec.evening === 'min'){ cls += ' min'; nMin++; }
+    else if (wd === 0) cls += ' rest';
+    else if (k < TODAY && k >= START_DATE) cls += ' skip';
+    if (rec.lunch) nLunch++;
+    if (k === TODAY) cls += ' today';
+    if (k > TODAY) cls += ' future';
+    if (wd === 0) cls += ' sun'; if (wd === 6) cls += ' sat';
+    h += '<button class="' + cls + '" data-k="' + k + '">' +
+         '<span class="d num">' + day + '</span><span class="m"></span></button>';
+  }
+  $('#calGrid').innerHTML = h;
+  $$('#calGrid .cell[data-k]').forEach(c => c.onclick = () => openEdit(c.dataset.k));
+
+  $('#calTally').innerHTML =
+    '<div><span>저녁 완료</span><b style="color:var(--done)">' + nFull + '</b></div>' +
+    '<div><span>최소선</span><b style="color:var(--min)">' + nMin + '</b></div>' +
+    '<div><span>출석 합계</span><b>' + (nFull + nMin) + '</b></div>' +
+    '<div><span>점심 걷기</span><b>' + nLunch + '</b></div>';
+}
+$('#mPrev').onclick = () => { calM = new Date(calM.getFullYear(), calM.getMonth()-1, 1); renderCal(); };
+$('#mNext').onclick = () => { calM = new Date(calM.getFullYear(), calM.getMonth()+1, 1); renderCal(); };
+
+function openEdit(k){
+  if (k > TODAY){ toast('아직 오지 않은 날입니다'); return; }
+  const d = parseD(k), prog = PROGRAM[d.getDay()], rec = LOG[k] || {};
+  $('#editBody').innerHTML =
+    '<h3>' + (d.getMonth()+1) + '월 ' + d.getDate() + '일 (' + WD[d.getDay()] + ')</h3>' +
+    '<div class="sub">' + prog.cardio + '</div>' +
+    '<button class="act" data-e="full" style="' + (rec.evening==='full'?'border-color:var(--done);color:var(--done)':'') + '">저녁 운동 완료</button>' +
+    '<button class="act" data-e="min"  style="' + (rec.evening==='min' ?'border-color:var(--min);color:var(--min)':'')  + '">최소선 (10분) 만 했음</button>' +
+    '<button class="act" data-e="none" style="' + (!rec.evening        ?'border-color:var(--skip);color:var(--skip)':'') + '">하지 않음</button>' +
+    '<button class="act" data-l="1" style="margin-top:14px;' + (rec.lunch?'border-color:var(--done);color:var(--done)':'') + '">' +
+      '점심 걷기 ' + (rec.lunch ? '완료 ✓' : '미실시') + '</button>';
+  $('#edit').classList.add('on');
+  $$('#editBody [data-e]').forEach(b => b.onclick = () => {
+    const r = LOG[k] || (LOG[k] = {});
+    r.evening = b.dataset.e === 'none' ? null : b.dataset.e;
+    saveLog(); $('#edit').classList.remove('on'); renderAll();
+  });
+  $('#editBody [data-l]').onclick = () => {
+    const r = LOG[k] || (LOG[k] = {});
+    r.lunch = !r.lunch; saveLog(); $('#edit').classList.remove('on'); renderAll();
+  };
+}
+
+/* ============================================================
+   기록 (체중 · 허리둘레)
+   ============================================================ */
+function saturdays(y, mo){
+  const out = [], last = new Date(y, mo+1, 0).getDate();
+  for (let d = 1; d <= last; d++){
+    const dt = new Date(y, mo, d);
+    if (dt.getDay() === 6) out.push(dkey(dt));
+  }
+  return out;
+}
+
+function renderRec(){
+  const now = new Date();
+  const list = saturdays(now.getFullYear(), now.getMonth());
+  let h = '';
+  list.forEach(function(k){
+    const b = BODY[k] || {};
+    const d = parseD(k);
+    const future = k > TODAY;
+    h += '<div class="rec-row">' +
+         '<span class="dt">' + (d.getMonth()+1) + '/' + d.getDate() + '</span>' +
+         '<input type="number" inputmode="decimal" step="0.1" placeholder="체중" data-k="' + k + '" data-f="weight" value="' + (b.weight ?? '') + '"' + (future?' disabled':'') + '>' +
+         '<span class="u">kg</span>' +
+         '<input type="number" inputmode="decimal" step="0.5" placeholder="허리" data-k="' + k + '" data-f="waist" value="' + (b.waist ?? '') + '"' + (future?' disabled':'') + '>' +
+         '<span class="u">cm</span></div>';
+  });
+  $('#recList').innerHTML = h;
+  $$('#recList input').forEach(inp => inp.onchange = () => {
+    const k = inp.dataset.k, f = inp.dataset.f;
+    const b = BODY[k] || (BODY[k] = {});
+    const v = parseFloat(inp.value);
+    if (isNaN(v)) delete b[f]; else b[f] = v;
+    if (!Object.keys(b).length) delete BODY[k];
+    saveBody(); drawChart(); toast('저장했습니다');
+  });
+  drawChart();
+}
+
+function drawChart(){
+  const ks = Object.keys(BODY).filter(k => BODY[k].weight != null).sort();
+  const svg = $('#chart');
+  if (ks.length < 2){
+    svg.innerHTML = '';
+    $('#chartNote').textContent = ks.length
+      ? '2회 이상 기록하면 그래프가 나타납니다.'
+      : '토요일 아침에 체중을 기록해 보세요.';
+    return;
+  }
+  const vs = ks.map(k => BODY[k].weight);
+  const mn = Math.min(...vs) - 0.6, mx = Math.max(...vs) + 0.6;
+  const W = 320, H = 150, P = 26;
+  const x = i => P + i * (W - P*2) / (ks.length - 1);
+  const y = v => H - P - (v - mn) / (mx - mn) * (H - P*2);
+  let pts = ks.map((k,i) => x(i).toFixed(1) + ',' + y(vs[i]).toFixed(1)).join(' ');
+  let h = '<line x1="' + P + '" y1="' + (H-P) + '" x2="' + (W-P) + '" y2="' + (H-P) +
+          '" stroke="#CFD8E0"/>' +
+          '<polyline points="' + pts + '" fill="none" stroke="#14304F" stroke-width="2.4" ' +
+          'stroke-linejoin="round" stroke-linecap="round"/>';
+  ks.forEach(function(k,i){
+    h += '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(vs[i]).toFixed(1) +
+         '" r="4" fill="#14304F"/>' +
+         '<text x="' + x(i).toFixed(1) + '" y="' + (y(vs[i]) - 10).toFixed(1) +
+         '" text-anchor="middle">' + vs[i].toFixed(1) + '</text>';
+  });
+  svg.innerHTML = h;
+  const diff = vs[vs.length-1] - vs[0];
+  $('#chartNote').textContent = '첫 기록 대비 ' +
+    (diff <= 0 ? Math.abs(diff).toFixed(1) + 'kg 감소' : diff.toFixed(1) + 'kg 증가') + '.';
+}
+
+/* ============================================================
+   설정
+   ============================================================ */
+$('#sRules').innerHTML = RULES.map(r => '<li>' + r + '</li>').join('');
+
+$('#sNotify').onclick = function(){
+  if (!('Notification' in window)){ toast('이 브라우저는 알림을 지원하지 않습니다'); return; }
+  Notification.requestPermission().then(function(p){
+    renderNotifyNote();
+    if (p === 'granted'){ toast('알림을 켰습니다'); scheduleAlarm(); }
+    else toast('알림이 차단되었습니다');
+  });
+};
+function renderNotifyNote(){
+  const p = ('Notification' in window) ? Notification.permission : 'unsupported';
+  const map = {
+    granted: '알림이 켜져 있습니다. 앱이 켜져 있는 동안 운동 시각에 알려드립니다.',
+    denied: '알림이 차단되어 있습니다. 휴대폰 설정 → 앱 → 알림에서 직접 켜주세요.',
+    default: '아직 알림을 켜지 않았습니다.',
+    unsupported: '이 브라우저는 알림을 지원하지 않습니다.'
+  };
+  $('#sNotifyNote').innerHTML = map[p] +
+    '<br><br><b>아이폰은 홈 화면에 추가한 뒤에만</b> 알림이 동작합니다. ' +
+    '어느 경우든 휴대폰 기본 알람 앱을 함께 쓰시는 편이 확실합니다.';
+}
+
+$('#sExport').onclick = function(){
+  const data = { version:1, exported:new Date().toISOString(),
+                 log:LOG, body:BODY, settings:SETTINGS };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type:'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '운동기록_' + TODAY + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('백업 파일을 내보냈습니다');
+};
+$('#sImport').onclick = () => $('#sFile').click();
+$('#sFile').onchange = function(e){
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = function(){
+    try {
+      const d = JSON.parse(r.result);
+      if (d.log) LOG = d.log;
+      if (d.body) BODY = d.body;
+      if (d.settings) SETTINGS = Object.assign(SETTINGS, d.settings);
+      saveLog(); saveBody(); saveSet(); renderAll();
+      toast('기록을 불러왔습니다');
+    } catch(err){ toast('파일을 읽지 못했습니다'); }
+  };
+  r.readAsText(f);
+  e.target.value = '';
+};
+$('#sReset').onclick = function(){
+  if (!confirm('모든 운동 기록과 체중 기록을 지웁니다. 되돌릴 수 없습니다.')) return;
+  LOG = {}; BODY = {}; saveLog(); saveBody(); renderAll();
+  toast('기록을 모두 지웠습니다');
+};
+
+/* ============================================================
+   탭 · 오버레이
+   ============================================================ */
+$$('#tabs button').forEach(b => b.onclick = function(){
+  $$('#tabs button').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  $$('.view').forEach(v => v.classList.remove('on'));
+  $('#v-' + b.dataset.v).classList.add('on');
+  if (b.dataset.v === 'cal') renderCal();
+  if (b.dataset.v === 'rec') renderRec();
+  if (b.dataset.v === 'set') renderNotifyNote();
+  window.scrollTo(0,0);
+});
+$$('[data-close]').forEach(b => b.onclick = function(){
+  const ov = b.closest('.ov');
+  if (ov.id === 'timer'){ stopTimer(); return; }
+  ov.classList.remove('on');
+});
+
+/* ============================================================
+   시작
+   ============================================================ */
+function renderAll(){ renderTop(); renderToday(); renderCal(); }
+
+function checkDayChange(){
+  const k = dkey(new Date());
+  if (k !== TODAY){ TODAY = k; calM = new Date(); renderAll(); }
+  else renderAlarm();
+}
+
+renderAll();
+renderNotifyNote();
+setInterval(checkDayChange, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDayChange(); });
+
+if (!Store.ok) toast('저장 기능이 꺼져 있습니다 — 사생활 보호 모드를 꺼주세요');
+
+if ('serviceWorker' in navigator){
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
